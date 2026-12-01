@@ -15,8 +15,8 @@ mpv 0.40.0 (FFmpeg libraries 7.1.5); MinGW GCC 14.2.
 | Linux native folder chooser | Click attempted; this minimal desktop lacks an XDG portal, so no picker opened. Folder invocation was verified instead. |
 | Linux speaker output | Not listened to / not validated; desktop used null audio and headless tests captured PCM |
 | Windows x64 executable on Linux/Wine 10 | Cross-compiled with MinGW. Real Windows mpv, FFmpeg and ffprobe played synthetic MP4 and MKV via named pipes. The graphical controller opened its folder picker and played the selection. It accepted a clipboard paste button click, Ctrl+V followed by Enter, a URL drop and a local video file drop. Cached synthetic video rendered. |
-| Windows native hosted runner | Windows unit tests, the clipboard test, setup and two headless passes with the Windows media tools passed on the preceding patch. The current release workflow also starts yt-dlp and Deno and plays a synthetic cached YouTube shortcut. |
-| Windows on physical hardware | Physical speaker output, graphics drivers, SmartScreen and an interactive Windows installation were not verified locally. The tag build runs native Windows unit, setup and packaged playback checks before publishing a release. |
+| Windows native hosted runner | The 0.1.2 runner passed the clipboard test, installed pinned helpers from the extracted ZIP with Windows PowerShell, completed four local plays, reported missing mpv, launched yt-dlp and Deno, and played a synthetic cached YouTube shortcut. |
+| Windows on physical hardware | Physical speaker output, graphics drivers, SmartScreen and an interactive Windows installation were not verified locally. The hosted runner used headless audio and video output. |
 | macOS | macOS hosted runner passed native build, lint and unit tests. No macOS desktop/audio validation. |
 | YouTube | Parsing, shortcut save, cached synthetic media through analysis/mpv, and invalid-link fallback tested; **no live YouTube download tested** |
 | Windows OLE input | The isolated Wine desktop passed all seven Windows tests, including clipboard Unicode text and browser URL formats plus Explorer paths. A separate drag source used real DoDragDrop into the running controller. A physical Chrome/Edge drag remains a manual acceptance check. |
@@ -25,6 +25,8 @@ No original/user videos were used. No sound-card loopback or physical room
 measurement is claimed. The desktop and Xvfb runs used the same source with an
 mpv wrapper adding `--ao=null`; the numerical tests used mpv's `--ao=pcm` output,
 not an approximation of the filter performed by a separate FFmpeg render.
+
+The [0.1.2 release build](https://github.com/GamerWil26/shuffle-room/actions/runs/46716832935) passed on Windows, macOS and Linux. Windows mpv PCM captured under Wine measured −18.67 and −18.05 LUFS for the quiet MP4 and loud MKV. Their true peaks were −17.08 and −17.46 dBTP. A live YouTube metadata request from the test environment received HTTP 403 from the network proxy. Actual yt-dlp file transfer from a local HTTP server, staging, cache promotion and normalized playback were also exercised with synthetic media and supplied test metadata.
 
 ## Run the suite
 
