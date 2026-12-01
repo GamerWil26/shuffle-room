@@ -14,9 +14,10 @@ mpv 0.40.0 (FFmpeg libraries 7.1.5); MinGW GCC 14.2.
 | Linux graphical desktop | Actual video rendered; shuffled advance, pause, URL validation and controller exit observed |
 | Linux native folder chooser | Click attempted; this minimal desktop lacks an XDG portal, so no picker opened. Folder invocation was verified instead. |
 | Linux speaker output | Not listened to / not validated; desktop used null audio and headless tests captured PCM |
-| Windows x64 executable on Linux/Wine 10 | Cross-compiled with MinGW. Real Windows mpv, FFmpeg and ffprobe played synthetic MP4 and MKV via named pipes. The graphical controller accepted a clipboard paste button click, Ctrl+V followed by Enter, a URL drop and a local video file drop. Cached synthetic video rendered. |
+| Windows x64 executable on Linux/Wine 10 | Cross-compiled with MinGW. Real Windows mpv, FFmpeg and ffprobe played synthetic MP4 and MKV via named pipes. The graphical controller opened its folder picker and played the selection. It accepted a clipboard paste button click, Ctrl+V followed by Enter, a URL drop and a local video file drop. Cached synthetic video rendered. |
+| Windows native hosted runner | Windows unit tests, the clipboard test, setup and two headless passes with the Windows media tools passed on the preceding patch. The current release workflow also starts yt-dlp and Deno and plays a synthetic cached YouTube shortcut. |
 | Windows on physical hardware | Physical speaker output, graphics drivers, SmartScreen and an interactive Windows installation were not verified locally. The tag build runs native Windows unit, setup and packaged playback checks before publishing a release. |
-| macOS | No local macOS machine. The tag workflow includes a macOS native build and unit tests. No macOS desktop/audio validation. |
+| macOS | macOS hosted runner passed native build, lint and unit tests. No macOS desktop/audio validation. |
 | YouTube | Parsing, shortcut save, cached synthetic media through analysis/mpv, and invalid-link fallback tested; **no live YouTube download tested** |
 | Windows OLE input | The isolated Wine desktop passed all seven Windows tests, including clipboard Unicode text and browser URL formats plus Explorer paths. A separate drag source used real DoDragDrop into the running controller. A physical Chrome/Edge drag remains a manual acceptance check. |
 
@@ -95,7 +96,7 @@ builds is not promised.
 
 ## Reproduce Windows regressions
 
-Extract the release and run **Start Shuffle Room.cmd** on a clean x64 Windows account. In a disposable test session run `cargo test --locked -- --include-ignored --test-threads=1` to exercise the actual clipboard and OLE drop formats. This opt-in test replaces the clipboard contents. Run `./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.1-windows-x64.zip` in PowerShell to verify first-run dependency installation and playback from the extracted package. It generates two differently leveled videos, checks four completed plays with no adjacent repeats, then verifies a missing mpv produces a setup error with no clips skipped.
+Extract the release and run **Start Shuffle Room.cmd** on a clean x64 Windows account. In a disposable test session run `cargo test --locked -- --include-ignored --test-threads=1` to exercise the actual clipboard and OLE drop formats. This opt-in test replaces the clipboard contents. Run `./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.2-windows-x64.zip` in PowerShell to verify first-run dependency installation and playback from the extracted package. It generates two differently leveled videos, checks four completed plays with no adjacent repeats, then verifies a missing mpv produces a setup error with no clips skipped.
 
 For interactive testing, choose an empty writable folder. Copy a YouTube video address and click **Paste link**. Paste a second address into the field and press **Enter**. Drag a third address from a browser into the controller. Check for each corresponding `.url`. Drop a local video larger than 16 KiB in the window and verify that it starts first and is followed by another file in its folder. To test offline, preload synthetic clips in the cache as in `scripts/verify.py`. A bad audio output device should show the device error and preserve the clip for retry with **Next**.
 

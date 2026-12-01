@@ -35,18 +35,18 @@ jobs:
           cargo test --locked -- --ignored --test-threads=1
           if ($LASTEXITCODE -ne 0) { throw 'Windows clipboard test failed' }
           ./scripts/package-windows.ps1
-          ./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.1-windows-x64.zip
-          $asset = Get-Item dist/shuffle-room-0.1.1-windows-x64.zip
+          ./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.2-windows-x64.zip
+          $asset = Get-Item dist/shuffle-room-0.1.2-windows-x64.zip
           "$((Get-FileHash $asset.FullName -Algorithm SHA256).Hash.ToLower())  $($asset.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
           name: shuffle-room-windows-x64
           path: |
-            dist/shuffle-room-0.1.1-windows-x64.zip
+            dist/shuffle-room-0.1.2-windows-x64.zip
             dist/SHA256SUMS.txt
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.1'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.2'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -63,4 +63,4 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.1.1 shuffle-room-0.1.1-windows-x64.zip SHA256SUMS.txt --verify-tag --title "Shuffle Room 0.1.1" --notes-file ../packaging/release-notes.md
+          gh release create v0.1.2 shuffle-room-0.1.2-windows-x64.zip SHA256SUMS.txt --verify-tag --title "Shuffle Room 0.1.2" --notes-file ../packaging/release-notes.md

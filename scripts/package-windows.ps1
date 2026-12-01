@@ -4,7 +4,7 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     cargo build --release --locked --target $Target
     if ($LASTEXITCODE -ne 0) { throw "Rust build failed" }
-    $stage = "dist/shuffle-room-0.1.1-windows-x64"
+    $stage = "dist/shuffle-room-0.1.2-windows-x64"
     if (Test-Path $stage) { throw "The staging directory already exists. Move it aside and retry." }
     New-Item -ItemType Directory -Force "$stage/bin" | Out-Null
     Copy-Item "target/$Target/release/shuffle-room.exe" $stage

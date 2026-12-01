@@ -7,7 +7,7 @@ original level. Source videos are read only.
 
 ## Windows quick start
 
-1. Download **shuffle-room-0.1.1-windows-x64.zip** from the release and choose **Extract All**. Open the extracted folder.
+1. Download **shuffle-room-0.1.2-windows-x64.zip** from the release and choose **Extract All**. Open the extracted folder.
 2. Double-click **Start Shuffle Room.cmd**. On the first run this downloads and verifies about 210 MiB of playback and YouTube tools for your Windows account. Keep the setup window open until the controller appears. Subsequent launches reuse the installed tools. No App Installer, WinGet, administrator account or Rust installation is required.
 3. Click **Choose folder…** and select the folder containing the video files. The first clip starts after its loudness has been measured. To start with one particular video, drag its file onto the controller. Its folder forms the rest of the shuffle.
 
@@ -153,7 +153,7 @@ cargo test --locked
 
 Windows: use the x64 MSVC Rust toolchain and Visual Studio C++ Build Tools.
 Run `powershell -File scripts/package-windows.ps1` to build and package. The
-Windows acceptance test is `./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.1-windows-x64.zip`. Cross-compilation on Linux is supported using Rust’s `x86_64-pc-windows-gnu` target and MinGW GCC 14.
+Windows acceptance test is `./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.2-windows-x64.zip`. Cross-compilation on Linux is supported using Rust’s `x86_64-pc-windows-gnu` target and MinGW GCC 14.
 
 Linux (Debian/Ubuntu): install a C compiler, pkg-config, OpenGL/EGL and
 X11/Wayland development dependencies, `libxkbcommon-dev`, mpv, ffmpeg, and an XDG
