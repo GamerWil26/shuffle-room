@@ -5,28 +5,13 @@ press nothing else, and let it run. Every pass is freshly shuffled. Clip loudnes
 is measured before playback so a loud clip does not follow a quiet one at its
 original level. Source videos are read only.
 
-**Status: working Linux prototype with a Windows x64 cross-compiled preview.**
-The Windows executable has not yet been run on Windows. macOS has not been built
-or run. See [TESTING.md](TESTING.md) for exact evidence and release acceptance steps.
-
 ## Windows quick start
 
-1. Extract `shuffle-room-windows-x64-preview.zip` into its own directory.
-2. Install **mpv 0.40 or newer**, **FFmpeg 7.1 or newer**, and **ffprobe** from
-   builds linked by [mpv](https://mpv.io/installation/) and
-   [FFmpeg](https://ffmpeg.org/download.html#build-windows). FFmpeg distributions
-   normally include ffprobe. Choose Windows x64 builds. Keep each provider's
-   required DLLs alongside its executables.
-3. Either put their executable directories on `PATH`, or put their complete
-   runtime files in `bin/` beside `shuffle-room.exe`.
-4. Run `Start Shuffle Room.cmd` (or `shuffle-room.exe`). Click **Choose folder…**.
-   Playback begins after the first clip has been measured. Keep the controller
-   open; video uses a separate mpv window. The console is retained for diagnostics.
+1. Download **shuffle-room-0.1.1-windows-x64.zip** from the release and choose **Extract All**. Open the extracted folder.
+2. Double-click **Start Shuffle Room.cmd**. On the first run this downloads and verifies about 210 MiB of playback and YouTube tools for your Windows account. Keep the setup window open until the controller appears. Subsequent launches reuse the installed tools. No App Installer, WinGet, administrator account or Rust installation is required.
+3. Click **Choose folder…** and select the folder containing the video files. The first clip starts after its loudness has been measured. To start with one particular video, drag its file onto the controller. Its folder forms the rest of the shuffle.
 
-No Rust installation is needed to use the Windows executable. The package is
-unsigned and contains **no mpv/FFmpeg/yt-dlp/Deno binaries**. It is not a fully
-self-contained installer. Use a maintained Windows 10/11 x64 machine with working
-OpenGL drivers. An actual Windows smoke test is still required.
+The release is an unsigned ZIP for Windows 10/11 x64. The controller needs working OpenGL graphics. If a download fails, the setup window identifies the failed step. Launch the same script again to retry. For offline use, put complete mpv and FFmpeg builds (including ffprobe and their required DLLs) in the adjacent `bin` directory or on PATH and run `shuffle-room.exe` directly. The automatic setup reads the pinned hashes and upstream download addresses from `windows-tools.json`. It installs under `%LOCALAPPDATA%\ShuffleRoom\tools-0.1.1`. See [TESTING.md](TESTING.md) for platform coverage.
 
 ```powershell
 .\shuffle-room.exe "D:\Room videos"
@@ -41,10 +26,8 @@ Next resumes. Closing the controller also closes its player process.
 
 ## YouTube links
 
-Paste a single YouTube video link into the link box and click **Add link**. Or
-drag a Windows `.url` InternetShortcut file into the controller. A new
-`YouTube-VIDEO_ID.url` is saved in the selected folder, without overwriting an
-existing different file. Adding a link rescans the folder and restarts the queue.
+On Windows, copy a single YouTube video address and click **Paste link**. You can also click the link field, press **Ctrl+V** and **Enter**, drag the link from a browser onto the controller, or drop a `.url` Internet Shortcut. A folder picker opens if you have not selected a destination. A confirmation shows the saved filename. The shortcut joins the shuffled queue after a rescan.
+
 You can also place `.url` files in the folder yourself or use:
 
 ```powershell
@@ -58,7 +41,7 @@ Replace `VIDEO_ID` with a real 11-character video ID. A shortcut looks like:
 URL=https://www.youtube.com/watch?v=VIDEO_ID
 ```
 
-Install current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) for links.
+The Windows launcher installs yt-dlp and Deno. For manual setup, install current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) for links.
 Current YouTube extraction also needs yt-dlp's EJS support and a supported
 JavaScript runtime such as [Deno](https://deno.com/). Follow yt-dlp's current
 installation instructions; Windows release executables include components that
@@ -78,11 +61,7 @@ videos may fail; no browser cookies, credentials, DRM workarounds or other-site
 URLs are used. Download only videos you have permission to use. YouTube changes
 can require updating yt-dlp and its runtime.
 
-Drag support is for native **files**. Some browsers/OS combinations deliver a
-dragged address as text or a virtual object that the window toolkit does not
-expose; paste the link or save/drop a `.url` file in that case. Native browser-link
-dragging is not claimed to work on every platform, and the OS drop interaction
-has not yet been manually verified on Windows.
+The Windows drop target reads browser URL formats, plain Unicode text and Explorer file paths. On Linux and macOS use the link field for browser addresses; native file drops are handled by the desktop toolkit.
 
 Cache defaults: `%LOCALAPPDATA%\ShuffleRoom\Cache` on Windows,
 `~/Library/Caches/shuffle-room` on macOS, and `$XDG_CACHE_HOME/shuffle-room` or
@@ -128,6 +107,7 @@ entire next pass. The controls remain responsive and Skip cancels preparation.
   loops by necessity. Random permutations can coincidentally be similar.
 - At pass end the folder is rescanned for additions/removals. **Rescan / retry**
   interrupts the current clip, starts a fresh pass, and clears quarantine.
+- A missing playback helper is identified by name before any clip is analyzed. If mpv cannot open an audio or display device, check your output device and click **Next** to retry the same clip.
 - Analysis/decoding failures quarantine the item for this session. If all items
   are bad or the folder is empty, the app goes idle instead of spinning. Add files
   and click Rescan. A modified quarantined file needs that manual retry.
@@ -173,9 +153,7 @@ cargo test --locked
 
 Windows: use the x64 MSVC Rust toolchain and Visual Studio C++ Build Tools.
 Run `powershell -File scripts/package-windows.ps1` to build and package. The
-provided binary was instead cross-compiled on Linux using Rust's
-`x86_64-pc-windows-gnu` target and MinGW GCC 14; no Wine/native Windows execution
-was performed.
+Windows acceptance test is `./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.1-windows-x64.zip`. Cross-compilation on Linux is supported using Rust’s `x86_64-pc-windows-gnu` target and MinGW GCC 14.
 
 Linux (Debian/Ubuntu): install a C compiler, pkg-config, OpenGL/EGL and
 X11/Wayland development dependencies, `libxkbcommon-dev`, mpv, ffmpeg, and an XDG

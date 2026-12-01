@@ -34,6 +34,7 @@ pub struct Config {
 
 pub enum Control {
     Folder(PathBuf),
+    PlayFile(PathBuf),
     Rescan,
     Next,
     Pause(bool),
@@ -98,6 +99,8 @@ struct Engine {
     loaded: bool,
     video_seen: bool,
     completed: u64,
+    last_failure: Option<String>,
+    tools_ready: bool,
 }
 
 impl Engine {
@@ -129,6 +132,8 @@ impl Engine {
             loaded: false,
             video_seen: false,
             completed: 0,
+            last_failure: None,
+            tools_ready: false,
         }
     }
     fn emit(&self, kind: &str, message: impl Into<String>) {
@@ -174,7 +179,8 @@ impl Engine {
             }
             Err(e) => {
                 self.bag.pending.clear();
-                self.emit("error", e.to_string());
+                self.last_failure = Some(format!("{e:#}"));
+                self.emit("error", format!("{e:#}"));
             }
         }
     }
@@ -231,10 +237,13 @@ impl Engine {
             self.job = Some(Job { cancel, rx, path });
             return;
         }
-        self.emit(
-            "idle",
-            "No playable clips. Choose a folder or use Rescan to retry.",
-        );
+        self.current = None;
+        self.level = None;
+        let reason = match &self.last_failure {
+            Some(reason) => format!("Playback stopped. {reason}"),
+            None => String::from("This folder contains no supported video files or YouTube shortcuts. Choose the folder containing the videos."),
+        };
+        self.emit("idle", reason);
     }
     fn play(&mut self, resolved: PathBuf, level: Level) {
         let path = self.current.as_ref().unwrap().clone();
@@ -265,13 +274,21 @@ impl Engine {
                 self.emit("loading", "Opening video");
             }
             Err(e) => {
-                self.emit("error", format!("{e:#}"));
-                self.bad.insert(path);
-                self.want_next = true;
+                self.last_failure = Some(format!("{}: {e:#}", path.display()));
+                self.emit("idle",format!("Player could not start: {e:#}. On Windows run Start Shuffle Room.cmd to set up playback tools, then retry."));
+                self.want_next = false;
             }
         }
     }
     fn fail(&mut self, reason: &str) {
+        self.last_failure = Some(format!(
+            "{}: {reason}",
+            self.current
+                .as_deref()
+                .and_then(|p| p.file_name())
+                .unwrap_or_default()
+                .to_string_lossy()
+        ));
         self.emit("skipped", reason);
         if let Some(p) = &self.current {
             self.bad.insert(p.clone());
@@ -279,9 +296,47 @@ impl Engine {
         self.stop();
         self.want_next = true;
     }
+    fn check_tools(&mut self) -> bool {
+        let checks = [
+            ("mpv", &self.config.mpv, "--version"),
+            ("FFmpeg", &self.config.ffmpeg, "-version"),
+            ("ffprobe", &self.config.ffprobe, "-version"),
+        ];
+        let mut missing = Vec::new();
+        for (name, path, flag) in checks {
+            let mut cmd = media::command(path);
+            cmd.arg(flag);
+            if let Err(e) = media::run(cmd, &AtomicBool::new(false), Duration::from_secs(5)) {
+                missing.push(format!("{name} ({}): {e:#}", path.display()));
+            }
+        }
+        self.tools_ready = missing.is_empty();
+        if self.tools_ready {
+            return true;
+        }
+        self.bag.pending.clear();
+        let advice = if cfg!(windows) {
+            "Extract the ZIP and run Start Shuffle Room.cmd. Restart the app after setup."
+        } else {
+            "Install mpv, ffmpeg and ffprobe, then Rescan."
+        };
+        self.emit(
+            "idle",
+            format!("Playback setup required. {advice} {}", missing.join(" | ")),
+        );
+        false
+    }
     fn control(&mut self, c: Control) {
         match c {
             Control::Quit => self.running = false,
+            Control::PlayFile(path) => {
+                let Some(folder) = path.parent() else { return };
+                self.control(Control::Folder(folder.to_owned()));
+                if self.want_next {
+                    self.bag.pending.retain(|p| p != &path);
+                    self.bag.pending.push(path);
+                }
+            }
             Control::Folder(folder) => {
                 self.stop();
                 self.folder = Some(folder);
@@ -291,17 +346,27 @@ impl Engine {
                 self.current = None;
                 self.level = None;
                 self.paused = false;
+                self.last_failure = None;
+                if !self.check_tools() {
+                    self.want_next = false;
+                    return;
+                }
                 self.rescan(true);
                 self.want_next = true;
             }
             Control::Rescan => {
                 self.stop();
+                self.last_failure = None;
+                if !self.check_tools() {
+                    self.want_next = false;
+                    return;
+                }
                 self.rescan(true);
                 self.want_next = true;
             }
             Control::Next => {
                 self.stop();
-                self.want_next = true;
+                self.want_next = self.folder.is_some() && (self.tools_ready || self.check_tools());
             }
             Control::Pause(pause) => {
                 self.paused = pause;
@@ -406,7 +471,23 @@ impl Engine {
                                 self.want_next = true;
                             }
                         } else if event["reason"] == "error" {
-                            self.fail(&format!("mpv playback error: {}", event["file_error"]));
+                            let reason = event["file_error"]
+                                .as_str()
+                                .unwrap_or("unknown decoder error");
+                            if reason.contains("output initialization failed") {
+                                let device = if reason.contains("audio") {
+                                    "audio output"
+                                } else {
+                                    "display"
+                                };
+                                self.stop();
+                                if let Some(clip) = &self.current {
+                                    self.bag.pending.push(clip.clone());
+                                }
+                                self.emit("idle", format!("mpv could not open the {device}. Check the selected device and its driver, then click Next to retry this clip. ({reason})"));
+                            } else {
+                                self.fail(&format!("mpv playback error: {reason}"));
+                            }
                         }
                     }
                     _ => {

@@ -11,6 +11,7 @@ repository or release bundle:
   libraries vary. See https://ffmpeg.org/legal.html and the selected provider.
 - yt-dlp (optional): https://github.com/yt-dlp/yt-dlp — source and packaged
   executables have their own notices; follow the official release information.
+- 7-Zip reduced extractor: https://www.7-zip.org/ — Windows setup obtains the pinned upstream extractor to unpack mpv.
 - Deno (optional YouTube JS runtime): https://deno.com/ — use official packages.
 
 Do not add these runtime binaries to a redistribution without auditing the exact

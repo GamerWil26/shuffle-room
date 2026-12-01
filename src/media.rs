@@ -44,6 +44,18 @@ pub fn executable(name: &str) -> PathBuf {
             }
         }
     }
+    #[cfg(windows)]
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let base = PathBuf::from(local).join("ShuffleRoom").join("tools-0.1.1");
+        let tool_dir = match name {
+            "ffmpeg" | "ffprobe" => "ffmpeg",
+            other => other,
+        };
+        let path = base.join(tool_dir).join(&filename);
+        if path.is_file() {
+            return path;
+        }
+    }
     filename.into()
 }
 
@@ -206,6 +218,19 @@ pub fn analyze(
     ))
 }
 
+pub fn is_candidate(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    [
+        "mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "ts", "mts", "m2ts", "wmv",
+        "flv", "ogv", "url",
+    ]
+    .contains(&ext.as_str())
+}
+
 pub fn scan(folder: &Path) -> Result<Vec<PathBuf>> {
     let mut result = Vec::new();
     for entry in std::fs::read_dir(folder).context("Cannot read video folder")? {
@@ -214,17 +239,7 @@ pub fn scan(folder: &Path) -> Result<Vec<PathBuf>> {
             continue;
         }
         let path = entry.path();
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if [
-            "mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "ts", "mts", "m2ts", "wmv",
-            "flv", "ogv", "url",
-        ]
-        .contains(&ext.as_str())
-        {
+        if is_candidate(&path) {
             result.push(path);
         }
     }

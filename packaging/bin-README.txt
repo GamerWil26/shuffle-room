@@ -1,15 +1,4 @@
-Optional portable runtime directory.
-
-Place your installed mpv.exe, ffmpeg.exe and ffprobe.exe here, together with all
-DLLs required by their providers. For YouTube add yt-dlp.exe and install a
-supported JavaScript runtime such as Deno on PATH.
-
-Or install those programs on PATH and leave this directory empty.
-
-Official starting points:
-https://mpv.io/installation/
-https://ffmpeg.org/download.html#build-windows
-https://github.com/yt-dlp/yt-dlp#installation
-https://deno.com/
-
-This release deliberately does not redistribute those separate media tools.
+For automatic setup, run Start Shuffle Room.cmd in the extracted parent folder.
+For offline/manual setup, place complete Windows x64 builds of mpv, FFmpeg
+and ffprobe, including required DLLs, here and launch shuffle-room.exe.
+YouTube downloads also use yt-dlp and Deno. The application also searches PATH.

@@ -1,6 +1,8 @@
 name: Native build checks
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
@@ -25,14 +27,40 @@ jobs:
         run: cargo +1.100.0 test --locked
       - name: Build
         run: cargo +1.100.0 build --release --locked
-      - name: Package Windows
+      - name: Package and exercise the Windows download
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           rustup override set 1.100.0
+          cargo test --locked -- --ignored --test-threads=1
+          if ($LASTEXITCODE -ne 0) { throw 'Windows clipboard test failed' }
           ./scripts/package-windows.ps1
+          ./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.1-windows-x64.zip
+          $asset = Get-Item dist/shuffle-room-0.1.1-windows-x64.zip
+          "$((Get-FileHash $asset.FullName -Algorithm SHA256).Hash.ToLower())  $($asset.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
-          name: shuffle-room-windows-x64-native-build
-          path: dist/shuffle-room-windows-x64-preview.zip
+          name: shuffle-room-windows-x64
+          path: |
+            dist/shuffle-room-0.1.1-windows-x64.zip
+            dist/SHA256SUMS.txt
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.1'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shuffle-room-windows-x64
+          path: dist
+      - name: Publish the tested Windows package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.1.1 shuffle-room-0.1.1-windows-x64.zip SHA256SUMS.txt --verify-tag --title "Shuffle Room 0.1.1" --notes-file ../packaging/release-notes.md

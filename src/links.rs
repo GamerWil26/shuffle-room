@@ -186,6 +186,14 @@ pub fn resolve(
     if ffmpeg.is_absolute() {
         cmd.arg("--ffmpeg-location").arg(ffmpeg);
     }
+    #[cfg(windows)]
+    {
+        let deno = media::executable("deno");
+        if deno.is_absolute() {
+            cmd.arg("--js-runtimes")
+                .arg(format!("deno:{}", deno.display()));
+        }
+    }
     cmd.arg("--").arg(url);
     let (stdout, _) = media::run(cmd, cancel, Duration::from_secs(300)).context(
         "YouTube download failed (install/update yt-dlp; inaccessible or live videos are skipped)",

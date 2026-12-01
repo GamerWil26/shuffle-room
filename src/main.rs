@@ -4,6 +4,8 @@ mod media;
 mod player;
 mod shuffle;
 #[cfg(windows)]
+mod windows_input;
+#[cfg(windows)]
 mod windows_pipe;
 
 use anyhow::{Context, Result};
@@ -180,7 +182,19 @@ fn main() -> Result<()> {
             options,
             Box::new(move |cc| {
                 cc.egui_ctx.set_visuals(egui::Visuals::dark());
+                #[cfg(windows)]
+                let (drop_listener, startup_message) = match windows_input::Listener::register(cc) {
+                    Ok(listener) => (Some(listener), String::new()),
+                    Err(e) => (
+                        None,
+                        format!("Browser drag unavailable: {e}. Use Paste link."),
+                    ),
+                };
                 Ok(Box::new(App {
+                    #[cfg(windows)]
+                    drop_listener,
+                    #[cfg(windows)]
+                    link_status: startup_message,
                     tx,
                     rx,
                     join: Some(join),
@@ -195,6 +209,7 @@ fn main() -> Result<()> {
                     volume: 100,
                     pass: 0,
                     url_input: String::new(),
+                    #[cfg(not(windows))]
                     link_status: String::new(),
                 }))
             }),
@@ -212,6 +227,8 @@ fn record(event: &Event, log: &mut Option<File>) {
 }
 
 struct App {
+    #[cfg(windows)]
+    drop_listener: Option<windows_input::Listener>,
     tx: Sender<Control>,
     rx: Receiver<Event>,
     join: Option<thread::JoinHandle<()>>,
@@ -229,7 +246,54 @@ struct App {
     link_status: String,
 }
 impl App {
+    fn open_path(&mut self, path: PathBuf) {
+        if path.is_dir() {
+            self.link_status.clear();
+            self.folder = Some(path.clone());
+            self.paused = false;
+            let _ = self.tx.send(Control::Folder(path));
+        } else if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("url"))
+        {
+            match links::read_shortcut(&path) {
+                Ok(url) => self.add_link(&url),
+                Err(e) => self.link_status = format!("Cannot read shortcut: {e:#}"),
+            }
+        } else if media::is_candidate(&path) && path.is_file() {
+            self.link_status.clear();
+            self.folder = path.parent().map(|p| p.to_owned());
+            self.paused = false;
+            let _ = self.tx.send(Control::PlayFile(path));
+        } else {
+            self.link_status = "Drop a video, folder, YouTube link or .url shortcut.".into();
+        }
+    }
+    #[cfg(windows)]
+    fn input(&mut self, value: windows_input::Input) {
+        match value {
+            windows_input::Input::Text(text) => {
+                self.url_input = text.trim().to_owned();
+                let url = self.url_input.clone();
+                self.add_link(&url);
+            }
+            windows_input::Input::Path(path) => self.open_path(path),
+        }
+    }
     fn add_link(&mut self, text: &str) {
+        if let Err(e) = links::video_id(text) {
+            self.link_status = e.to_string();
+            return;
+        }
+        if self.folder.is_none() {
+            self.url_input = text.to_owned();
+            self.folder = rfd::FileDialog::new()
+                .set_title("Choose where to save the video link")
+                .pick_folder();
+            if let Some(folder) = self.folder.clone() {
+                let _ = self.tx.send(Control::Folder(folder));
+            }
+        }
         let result = self
             .folder
             .as_deref()
@@ -247,10 +311,18 @@ impl App {
 }
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        #[cfg(windows)]
+        if let Some(listener) = &self.drop_listener {
+            let values: Vec<_> = listener.rx.try_iter().collect();
+            for value in values {
+                self.input(value);
+            }
+        }
         // Native desktop file drops (including browser-created InternetShortcuts).
         for file in ctx.input(|i| i.raw.dropped_files.clone()) {
             let result = if let Some(path) = file.path {
-                links::read_shortcut(&path)
+                self.open_path(path);
+                continue;
             } else if let Some(bytes) = file.bytes {
                 std::str::from_utf8(&bytes)
                     .map(str::to_owned)
@@ -274,6 +346,9 @@ impl eframe::App for App {
                     .to_string_lossy()
                     .into_owned();
             }
+            if event.path.is_none() {
+                self.current.clear();
+            }
             self.level = event.level;
             self.history
                 .push_front(format!("{} · {}", event.kind, event.message));
@@ -282,7 +357,7 @@ impl eframe::App for App {
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.add_space(12.);
             ui.heading("Shuffle Room");
-            ui.label("Set the folder. Let the room play.");
+
             ui.add_space(16.);
             ui.horizontal(|ui| {
                 if ui.button("Choose folder…").clicked() {
@@ -310,17 +385,24 @@ impl eframe::App for App {
                     .unwrap_or_else(|| "No folder selected".into()),
             );
             ui.horizontal(|ui| {
-                ui.add(
+                let editing = ui.add(
                     egui::TextEdit::singleline(&mut self.url_input)
                         .hint_text("Paste a YouTube video link…")
-                        .desired_width(390.),
+                        .desired_width((ui.available_width()-175.).clamp(110.,390.)),
                 );
-                if ui.button("Add link").clicked() {
+                #[cfg(windows)]
+                if ui.button("Paste link").on_hover_text("Read a link from the Windows clipboard and add it").clicked() {
+                    match windows_input::clipboard() {
+                        Ok(input) => self.input(input),
+                        Err(e) => self.link_status = format!("Paste failed: {e:#}"),
+                    }
+                }
+                if ui.button("Add link").clicked() || (editing.lost_focus() && ui.input(|i|i.key_pressed(egui::Key::Enter))) {
                     let url = self.url_input.clone();
                     self.add_link(&url);
                 }
             });
-            ui.small("Or drop a .url shortcut here. Saved links join the shuffled folder.");
+            ui.small("Drop a video, folder or .url file here. On Windows you can also drag a browser link.");
             if !self.link_status.is_empty() {
                 ui.label(&self.link_status);
             }

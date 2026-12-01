@@ -14,10 +14,11 @@ mpv 0.40.0 (FFmpeg libraries 7.1.5); MinGW GCC 14.2.
 | Linux graphical desktop | Actual video rendered; shuffled advance, pause, URL validation and controller exit observed |
 | Linux native folder chooser | Click attempted; this minimal desktop lacks an XDG portal, so no picker opened. Folder invocation was verified instead. |
 | Linux speaker output | Not listened to / not validated; desktop used null audio and headless tests captured PCM |
-| Windows x64 | Release executable cross-compiled and PE/DLL imports inspected; **not run on Windows or Wine** |
-| macOS | Architecture supported; **not compiled or run** |
+| Windows x64 executable on Linux/Wine 10 | Cross-compiled with MinGW. Real Windows mpv, FFmpeg and ffprobe played synthetic MP4 and MKV via named pipes. The graphical controller accepted a clipboard paste button click, Ctrl+V followed by Enter, a URL drop and a local video file drop. Cached synthetic video rendered. |
+| Windows on physical hardware | Physical speaker output, graphics drivers, SmartScreen and an interactive Windows installation were not verified locally. The tag build runs native Windows unit, setup and packaged playback checks before publishing a release. |
+| macOS | No local macOS machine. The tag workflow includes a macOS native build and unit tests. No macOS desktop/audio validation. |
 | YouTube | Parsing, shortcut save, cached synthetic media through analysis/mpv, and invalid-link fallback tested; **no live YouTube download tested** |
-| Native drag/drop | Handler implemented; **OS drag interaction not manually verified**. Browser raw-link drops depend on toolkit support; `.url` file drops and paste are the intended routes. |
+| Windows OLE input | The isolated Wine desktop passed all seven Windows tests, including clipboard Unicode text and browser URL formats plus Explorer paths. A separate drag source used real DoDragDrop into the running controller. A physical Chrome/Edge drag remains a manual acceptance check. |
 
 No original/user videos were used. No sound-card loopback or physical room
 measurement is claimed. The desktop and Xvfb runs used the same source with an
@@ -92,10 +93,15 @@ multichannel downmixes, very short clips and real perceived loudness still need
 listening validation. Absolute peak equality across different decoder/resampler
 builds is not promised.
 
-## Windows acceptance checklist (remaining)
+## Reproduce Windows regressions
 
-1. On clean Windows 10/11 x64 install supported media helpers and extract the
-   preview ZIP. Confirm `mpv --version`, `ffmpeg -version`, `ffprobe -version`.
+Extract the release and run **Start Shuffle Room.cmd** on a clean x64 Windows account. In a disposable test session run `cargo test --locked -- --include-ignored --test-threads=1` to exercise the actual clipboard and OLE drop formats. This opt-in test replaces the clipboard contents. Run `./scripts/windows-smoke.ps1 -Package dist/shuffle-room-0.1.1-windows-x64.zip` in PowerShell to verify first-run dependency installation and playback from the extracted package. It generates two differently leveled videos, checks four completed plays with no adjacent repeats, then verifies a missing mpv produces a setup error with no clips skipped.
+
+For interactive testing, choose an empty writable folder. Copy a YouTube video address and click **Paste link**. Paste a second address into the field and press **Enter**. Drag a third address from a browser into the controller. Check for each corresponding `.url`. Drop a local video larger than 16 KiB in the window and verify that it starts first and is followed by another file in its folder. To test offline, preload synthetic clips in the cache as in `scripts/verify.py`. A bad audio output device should show the device error and preserve the clip for retry with **Next**.
+
+## Windows hardware acceptance
+
+1. On Windows 10/11 x64 extract the ZIP and run the launcher. Repeat offline with an already prepared installation.
 2. Generate fixtures; launch the executable with a folder containing spaces and
    Unicode characters. Repeat with **Choose folder…** and Cancel.
 3. Observe actual video and speakers across at least two shuffled passes. Confirm
@@ -104,17 +110,14 @@ builds is not promised.
    volume, fullscreen, bad files, rescan, and closing video/controller windows.
 5. Run `verify.py` against the Windows executable. Check the report, PCM peaks
    and Windows overlapped named-pipe IPC with real mpv.
-6. Install current yt-dlp plus supported JS/EJS dependencies. Using an authorized
-   test video, paste/Add link; drop a `.url`; confirm shortcut creation, cache,
+6. Using a permitted test video, paste a link; drop a `.url`; confirm shortcut creation, cache,
    measured playback, unavailable-link skipping and offline replay of cache.
 7. Check Windows Defender/SmartScreen behavior and sign/package the executable
    as appropriate before calling this a tested production release.
 
 For macOS, build natively first, repeat the above desktop and integration tests,
 and add an app bundle/signing/notarization process if distributing a `.app`.
-The manual GitHub Actions workflow can perform native compilation and unit
-checks on all three OSes after publication. It has not been run for this task
-and does not replace GUI, audio or network smoke tests.
+The GitHub Actions tag workflow runs native builds and unit tests on all three systems, then installs the exact Windows helpers and exercises the ZIP on the Windows runner. Check the run attached to the release commit for the result of that build. A runner does not exercise physical speaker output or a user's graphics driver.
 
 ## Known limits
 
@@ -122,6 +125,5 @@ First-play analysis/download introduces gaps. There is no seamless transition,
 persistent analysis database, cache quota, recursive folder traversal, live
 YouTube playback, subtitle selector or alternate-track selector. Fresh mpv
 processes recreate the video window per clip. Hardware/audio-driver behavior on
-Windows/macOS, OS drag events and network extraction remain outside the tested
-claims. The frozen package lockfile and included notices support reproduction;
+Windows/macOS and live YouTube extraction still need separate validation. The frozen package lockfile and included notices support reproduction;
 the external helper builds must also be recorded when comparing results.
